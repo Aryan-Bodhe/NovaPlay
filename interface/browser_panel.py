@@ -1,3 +1,5 @@
+from urllib.parse import quote_plus
+
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QPushButton,
     QLineEdit, QLabel, QFrame, QMenu, QSizePolicy,
@@ -513,7 +515,7 @@ class BrowserPanel(QWidget):
         if "." in text and " " not in text and not text.startswith("http"):
             text = "https://" + text
         elif not text.startswith(("http://", "https://", "ftp://")):
-            text = f"https://www.google.com/search?q={text.replace(' ', '+')}"
+            text = f"https://www.google.com/search?q={quote_plus(text)}"
         self._browser.load(QUrl(text))
 
     def _go_home(self):

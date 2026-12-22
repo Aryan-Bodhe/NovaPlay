@@ -1,9 +1,10 @@
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 from PyQt6.QtWidgets import (
     QMainWindow, QWidget, QHBoxLayout, QVBoxLayout, QTabWidget, QStackedWidget,
     QStatusBar, QSplitter, QFrame, QPushButton, QGridLayout,
-    QApplication, QLabel, QTabBar,
+    QApplication, QLabel, QTabBar, QMessageBox,
 )
 from PyQt6.QtCore import Qt, QEvent, QSize, pyqtSlot
 from PyQt6.QtGui import QKeySequence, QShortcut, QFont
@@ -590,12 +591,42 @@ class MainWindow(QMainWindow):
 
     @pyqtSlot(str)
     def _on_magnet_requested(self, uri: str) -> None:
-        self._engine.add_magnet(uri, save_path=self._settings_mgr.load().download_dir)
+        if not self._engine.available:
+            self._statusbar.showMessage(
+                "Torrent downloads need libtorrent: see the README", 6000
+            )
+            return
+        save_path = self._settings_mgr.load().download_dir
+        # A page can open a magnet link by itself: ask before downloading.
+        if not self._confirm_magnet(uri, save_path):
+            return
+        if self._engine.add_magnet(uri, save_path=save_path) is None:
+            self._statusbar.showMessage("Couldn't add that magnet link", 6000)
+            return
         # Show downloads panel if it isn't already the active visible panel
         already_showing = self._panel_visible and self._panel_stack.currentIndex() == 1
         if not already_showing:
             self._toggle_panel(1)
         self._statusbar.showMessage("Magnet added to downloads", 3000)
+
+    def _confirm_magnet(self, uri: str, save_path: str) -> bool:
+        """Asks whether to download a magnet link, naming it (its dn= value) and
+        the folder it would be saved to."""
+        name = parse_qs(urlparse(uri).query).get("dn", [""])[0].strip()
+        if len(name) > 80:
+            name = name[:79] + "…"
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Question)
+        box.setWindowTitle("Download")
+        # The name comes from the page: show it as text, never as markup.
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(f"Download \u201c{name}\u201d?" if name else "Download this magnet link?")
+        box.setInformativeText(f"It will be saved to {save_path}")
+        download = box.addButton("Download", QMessageBox.ButtonRole.AcceptRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.setDefaultButton(download)
+        box.exec()
+        return box.clickedButton() is download
 
     # ── Settings / theme ───────────────────────────────────────────────────────
 
@@ -772,6 +803,7 @@ class MainWindow(QMainWindow):
                         Qt.Key.Key_Space, Qt.Key.Key_Left, Qt.Key.Key_Right,
                         Qt.Key.Key_Down, Qt.Key.Key_Up,
                         Qt.Key.Key_F, Qt.Key.Key_F11, Qt.Key.Key_M,
+                        Qt.Key.Key_G, Qt.Key.Key_H,
                     )
                     if k in player_keys or (k == Qt.Key.Key_Escape and current._is_fullscreen):
                         current.keyPressEvent(event)
