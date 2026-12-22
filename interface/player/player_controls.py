@@ -2,7 +2,7 @@ from PyQt6.QtWidgets import QSlider, QWidget
 from PyQt6.QtWidgets import QWidget, QFrame, QVBoxLayout, QHBoxLayout, QLabel, QPushButton
 from PyQt6.QtCore import Qt, pyqtSignal
 
-from config.player import VOL_MAX, SEEK_STEP_MS
+from config.player import VOL_MAX, SEEK_STEP_MS, SUBTITLE_STEP_US
 from interface.icon_store import (
     ICON_SIZE_MEDIUM,
     ICON_SIZE_LARGE,
@@ -44,7 +44,7 @@ class PlayerControls(QFrame):
     seek_requested = pyqtSignal(float)  # Float from 0.0 to 1.0 (ratio of the video)
     mute_clicked = pyqtSignal()
     volume_changed = pyqtSignal(int)
-    sync_adjusted = pyqtSignal(int)     # Microseconds delta
+    subtitle_delay_adjusted = pyqtSignal(int)  # Microseconds delta (+ shows subtitles later)
     audio_menu_requested = pyqtSignal()
     sub_menu_requested = pyqtSignal()
     fullscreen_clicked = pyqtSignal()
@@ -113,9 +113,10 @@ class PlayerControls(QFrame):
         self._vol_lbl.setObjectName("subtitle")
         self._vol_lbl.setFixedWidth(36)
 
-        self.sync_lbl = QLabel("A/V:")
+        self.sync_lbl = QLabel("Subs:")
         self.sync_lbl.setObjectName("subtitle")
-        self.sync_lbl.setFixedWidth(36)
+        self.sync_lbl.setFixedWidth(40)
+        self.sync_lbl.setToolTip("Subtitle timing: G earlier, H later")
 
         self._sync_down_btn = QPushButton()
         self._sync_down_btn.setIcon(minus_icon)
@@ -123,7 +124,7 @@ class PlayerControls(QFrame):
         self._sync_down_btn.setObjectName("icon_btn")
         self._sync_down_btn.setFixedSize(26, 26)
         self._sync_down_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._sync_down_btn.setToolTip("Audio delay −100 ms")
+        self._sync_down_btn.setToolTip("Subtitles 100 ms earlier (G); hold to keep shifting")
 
         self._sync_lbl = QLabel("0 ms")
         self._sync_lbl.setObjectName("subtitle")
@@ -136,7 +137,7 @@ class PlayerControls(QFrame):
         self._sync_up_btn.setObjectName("icon_btn")
         self._sync_up_btn.setFixedSize(26, 26)
         self._sync_up_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self._sync_up_btn.setToolTip("Audio delay +100 ms")
+        self._sync_up_btn.setToolTip("Subtitles 100 ms later (H); hold to keep shifting")
 
         self._fs_btn = QPushButton()
         self._fs_btn.setIcon(fullscreen_icon)
@@ -166,6 +167,9 @@ class PlayerControls(QFrame):
         transport.addWidget(self._vol_slider)
         transport.addWidget(self._vol_lbl)
 
+        # Named, so the steps beside it read as subtitle timing, not volume.
+        transport.addSpacing(12)
+        transport.addWidget(self.sync_lbl)
         transport.addWidget(self._sync_down_btn)
         transport.addWidget(self._sync_lbl)
         transport.addWidget(self._sync_up_btn)
@@ -185,9 +189,13 @@ class PlayerControls(QFrame):
         self._audio_btn.clicked.connect(self.audio_menu_requested.emit)
         self._sub_btn.clicked.connect(self.sub_menu_requested.emit)
 
-        # Sync buttons (assuming 100ms adjustments based on the tooltips)
-        self._sync_up_btn.clicked.connect(lambda: self.sync_adjusted.emit(100000))
-        self._sync_down_btn.clicked.connect(lambda: self.sync_adjusted.emit(-100000))
+        # Subtitle timing, 100 ms a step. Held down, a button keeps stepping,
+        # since subtitles are often whole seconds out.
+        for btn, step in ((self._sync_up_btn, SUBTITLE_STEP_US), (self._sync_down_btn, -SUBTITLE_STEP_US)):
+            btn.setAutoRepeat(True)
+            btn.setAutoRepeatDelay(400)
+            btn.setAutoRepeatInterval(60)
+            btn.clicked.connect(lambda _=False, s=step: self.subtitle_delay_adjusted.emit(s))
 
         # Wire up the sliders to the internal handlers you already wrote
         self._seek.sliderPressed.connect(self._on_seek_pressed)
