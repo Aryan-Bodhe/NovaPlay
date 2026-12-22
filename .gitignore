@@ -110,5 +110,7 @@ Desktop.ini
 *.dylib
 *.dll
 *.exe
+# Core dumps (a bare "core" file, or numbered ones), not the core/ package
 core
+!core/
 core.*
