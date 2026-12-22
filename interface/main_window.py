@@ -803,6 +803,7 @@ class MainWindow(QMainWindow):
                         Qt.Key.Key_Space, Qt.Key.Key_Left, Qt.Key.Key_Right,
                         Qt.Key.Key_Down, Qt.Key.Key_Up,
                         Qt.Key.Key_F, Qt.Key.Key_F11, Qt.Key.Key_M,
+                        Qt.Key.Key_G, Qt.Key.Key_H,
                     )
                     if k in player_keys or (k == Qt.Key.Key_Escape and current._is_fullscreen):
                         current.keyPressEvent(event)

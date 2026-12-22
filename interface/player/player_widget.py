@@ -9,7 +9,7 @@ from PyQt6.QtCore import Qt, QTimer, QEvent, QPoint, QRect, pyqtSignal
 from PyQt6.QtGui import QIcon, QPalette, QColor, QFont, QAction
 
 from config.app import STATE_FILE
-from config.player import REWIND_ON_RESUME, SEEK_STEP_MS
+from config.player import REWIND_ON_RESUME, SEEK_STEP_MS, SUBTITLE_STEP_US
 from core.state_manager import StateManager
 from models.state import PlayerState
 from interface.icon_store import novaplay_icon, play_icon, pause_icon
@@ -35,7 +35,7 @@ class PlayerWidget(QWidget):
         self._last_played_path: Path | None = None
         self._state_manager: StateManager | None = None
         self._muted = False
-        self._audio_delay_us = 0
+        self._subtitle_delay_us = 0
         self._media_length_ms = 0  # Cached to calculate seeks
 
         self._center_state_hint: QLabel | None = None
@@ -134,7 +134,7 @@ class PlayerWidget(QWidget):
         self.controls.seek_requested.connect(self._on_ui_seek_requested)
         self.controls.volume_changed.connect(self.engine.set_volume)
         self.controls.mute_clicked.connect(self.toggle_mute)
-        self.controls.sync_adjusted.connect(self._adjust_audio_delay)
+        self.controls.subtitle_delay_adjusted.connect(self._adjust_subtitle_delay)
         self.controls.fullscreen_clicked.connect(self.toggle_fullscreen)
         self.controls.audio_menu_requested.connect(self._show_audio_menu)
         self.controls.sub_menu_requested.connect(self._show_subtitle_menu)
@@ -175,7 +175,8 @@ class PlayerWidget(QWidget):
                 # Slight delay to let VLC parse the header before seeking
                 QTimer.singleShot(800, lambda: self.engine.seek(resume_ms))
 
-            self._audio_delay_us = 0
+            # Each video starts with its subtitles where the file puts them.
+            self._subtitle_delay_us = 0
             self.controls.update_sync_label(0)
             self.controls.set_playing_state(True)
             
@@ -212,10 +213,11 @@ class PlayerWidget(QWidget):
             self.engine.unmute()
         self.controls.set_muted_state(self._muted)
 
-    def _adjust_audio_delay(self, delta_us: int):
-        self._audio_delay_us += delta_us
-        self.engine.set_audio_delay(self._audio_delay_us // 1000) # Engine expects ms
-        self.controls.update_sync_label(self._audio_delay_us)
+    def _adjust_subtitle_delay(self, delta_us: int):
+        """Shift the subtitles: a positive delay shows them later, negative earlier."""
+        self._subtitle_delay_us += delta_us
+        self.engine.set_subtitle_delay(self._subtitle_delay_us // 1000)  # Engine expects ms
+        self.controls.update_sync_label(self._subtitle_delay_us)
 
     def get_volume(self) -> int:
         return self.engine.get_volume()
@@ -495,6 +497,10 @@ class PlayerWidget(QWidget):
             self.engine.seek(target)
         elif k == Qt.Key.Key_M:
             self.toggle_mute()
+        elif k == Qt.Key.Key_G:  # subtitles earlier (VLC's key)
+            self._adjust_subtitle_delay(-SUBTITLE_STEP_US)
+        elif k == Qt.Key.Key_H:  # subtitles later
+            self._adjust_subtitle_delay(SUBTITLE_STEP_US)
         elif k == Qt.Key.Key_Up:
             new_vol = min(150, self.engine.get_volume() + 5)
             self.engine.set_volume(new_vol)
