@@ -8,6 +8,18 @@ and VLC-backed playback UI.
 2. Add models to enhance video resolution.
 3. Add models to split vocal/background audio and add sliders to boost either.
 
+## Requirements
+
+NovaPlay plays video through VLC, so VLC itself (libVLC) has to be installed
+on the system: `python-vlc` in `requirements.txt` is only the Python bindings
+to it. The package is `vlc` on most distros:
+
+- Debian and Ubuntu: `sudo apt install vlc`
+- Fedora: `sudo dnf install vlc`
+- Arch: `sudo pacman -S vlc`
+
+Torrent downloads also need libtorrent (see Optional Torrent Support below).
+
 ## Install (Linux)
 
 For end users installing from this GitHub repository:
